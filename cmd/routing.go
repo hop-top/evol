@@ -26,10 +26,7 @@ var routingEmitCmd = &cobra.Command{
 for an artifact — sweep evidence and gated rows alike — into per-provider
 means, and hands them to the routing adapter, which writes a kit-llm pool
 fragment. Per-model evaluation results become routing weights; the pool
-file is itself a tool-config artifact the loop can evolve.
-
-v0 reads the corpus store directly (the corpus port exposes no evidence
-action yet — see docs/routing-writeback.md).`,
+file is itself a tool-config artifact the loop can evolve.`,
 	SilenceUsage:  true,
 	SilenceErrors: true,
 	RunE:          runRoutingEmit,
