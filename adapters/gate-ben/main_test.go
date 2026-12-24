@@ -11,9 +11,14 @@ import (
 	"testing"
 )
 
-// fakeBen writes an executable shell script that plays ben: `run` cats
-// the run fixture, `show <id>` cats the show fixture. Returns the
-// script path.
+// testSuite is the suite value the tests send; it must reach ben as the
+// argument of --suite (current ben has no positional suite).
+const testSuite = "suites/core.yaml"
+
+// fakeBen writes an executable shell script that plays ben: `run`
+// requires exactly `run --suite <testSuite> --format json` (like current
+// ben, a positional suite is rejected) and cats the run fixture;
+// `show <id>` cats the show fixture. Returns the script path.
 func fakeBen(t *testing.T, runJSON, showJSON string) string {
 	t.Helper()
 	if runtime.GOOS == "windows" {
@@ -28,7 +33,7 @@ func fakeBen(t *testing.T, runJSON, showJSON string) string {
 	if err := os.WriteFile(showPath, []byte(showJSON), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	script := fmt.Sprintf("#!/bin/sh\ncase \"$1\" in\nrun) cat %q ;;\nshow) cat %q ;;\n*) echo \"unexpected verb $1\" >&2; exit 64 ;;\nesac\n", runPath, showPath)
+	script := fmt.Sprintf("#!/bin/sh\ncase \"$1\" in\nrun) if [ \"$#\" -ne 5 ] || [ \"$2\" != --suite ] || [ \"$3\" != %q ] || [ \"$4\" != --format ] || [ \"$5\" != json ]; then echo \"build spec: fromflags: --task or --candidates required\" >&2; exit 2; fi; cat %q ;;\nshow) cat %q ;;\n*) echo \"unexpected verb $1\" >&2; exit 64 ;;\nesac\n", testSuite, runPath, showPath)
 	bin := filepath.Join(dir, "ben")
 	if err := os.WriteFile(bin, []byte(script), 0o700); err != nil { // #nosec G306 -- test fixture must be executable
 		t.Fatal(err)
@@ -41,7 +46,7 @@ func gateRequest(t *testing.T, baseline string, metrics ...metric) string {
 	req := map[string]any{
 		"evol": "1", "port": "gate", "action": "check",
 		"candidate_ref": "cand-a",
-		"suite":         "core",
+		"suite":         testSuite,
 		"metrics":       metrics,
 	}
 	if baseline != "" {
@@ -242,5 +247,26 @@ func TestSoleCandidateFallback(t *testing.T) {
 	}
 	if !resp.Pass {
 		t.Fatalf("want pass: %s", resp.Reason)
+	}
+}
+
+// TestRealBenRunShape feeds the full run object current ben prints for
+// `run`/`show --format json` (extra fields, null score/rank/winner).
+func TestRealBenRunShape(t *testing.T) {
+	realRun := `{"run_id":"01M86MJT56SHBQTEWX48BTB2Q5","suite":"core","suite_version":1,
+	 "timestamp":"2026-11-20T10:00:00Z","scorer":{"strategy":"raw"},
+	 "candidates":[{"name":"fake-ref","metrics":{"tokens_per_s":50.5,"ttft_ms":120},
+	   "score":null,"rank":null,"raw_output":"x"}],
+	 "winner":null,"metadata":{"host":"h","ben_version":"v0"}}`
+	bin := fakeBen(t, realRun, realRun)
+	code, resp, stderr := runAdapter(t, bin, gateRequest(t, "01M86MJT56SHBQTEWX48BTB2Q5",
+		metric{Name: "ttft_ms", Direction: "min", ThresholdDelta: 5},
+		metric{Name: "tokens_per_s", Direction: "max", ThresholdDelta: 1},
+	))
+	if code != 0 {
+		t.Fatalf("exit %d, stderr: %s", code, stderr)
+	}
+	if !resp.Pass || resp.RunID != "01M86MJT56SHBQTEWX48BTB2Q5" || len(resp.Deltas) != 2 {
+		t.Fatalf("resp = %+v", resp)
 	}
 }
