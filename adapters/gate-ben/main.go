@@ -111,7 +111,7 @@ func run(stdin io.Reader, stdout, stderr io.Writer, getenv func(string) string) 
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
-	candRun, err := benJSON(ctx, stderr, benBin, "run", req.Suite, "--format", "json")
+	candRun, err := benJSON(ctx, stderr, benBin, "run", "--suite", req.Suite, "--format", "json")
 	if err != nil {
 		errf(stderr, "gate-ben: candidate run: %v\n", err)
 		return 1
