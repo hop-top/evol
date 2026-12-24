@@ -23,7 +23,7 @@ Request (stdin, one JSON object):
 | `action` | string | `"check"` |
 | `candidate_ref` | string | matched against ben candidate names; see matching below |
 | `baseline` | object? | `{run_id}`; omit/null on the first run |
-| `suite` | string | ben suite name |
+| `suite` | string | value passed to ben's `--suite`: path to the suite YAML, relative to ben's working directory |
 | `metrics` | object[] | `{name, direction: "min"\|"max", threshold_delta >= 0}` |
 
 Response (stdout, one JSON object):
@@ -40,7 +40,7 @@ request, ambiguous candidate). **A gate that cannot run must not pass.**
 
 ## Semantics
 
-- `ben run <suite> --format json` produces the candidate run; with a
+- `ben run --suite <suite> --format json` produces the candidate run; with a
   baseline, `ben show <run_id> --format json` fetches the comparison
   point. ben's `_meta` envelope (and a nested `data` payload, if
   present) is unwrapped defensively.
@@ -67,7 +67,7 @@ request, ambiguous candidate). **A gate that cannot run must not pass.**
 ```sh
 echo '{"evol":"1","port":"gate","action":"check",
   "candidate_ref":"cand-a","baseline":{"run_id":"01J..."},
-  "suite":"core",
+  "suite":"suites/core.yaml",
   "metrics":[{"name":"latency_ms","direction":"min","threshold_delta":5},
              {"name":"accuracy","direction":"max","threshold_delta":0.02}]}' \
   | gate-ben
